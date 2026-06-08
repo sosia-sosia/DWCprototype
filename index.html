@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Duel</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #181e2e;
+    --border: #2a3050;
+    --gold: #c9a84c;
+    --gold-light: #f0d080;
+    --red: #c0392b;
+    --red-light: #e74c3c;
+    --blue: #1a6ea8;
+    --blue-light: #3498db;
+    --green: #1e7a4a;
+    --green-light: #2ecc71;
+    --purple: #6c3483;
+    --mana: #4a90d9;
+    --text: #dde0f0;
+    --text-dim: #7a859a;
+    --enemy-col: #c0392b;
+    --player-col: #c9a84c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* ===== BACKGROUND ===== */
+  .bg-layer {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 0%, #1a2040 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 20% 80%, #0d1a30 0%, transparent 60%),
+      var(--bg);
+  }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(42,48,80,0.15) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(42,48,80,0.15) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ===== MAIN LAYOUT ===== */
+  #app {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 540px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 100vh;
+  }
+
+  /* ===== STAGE HEADER ===== */
+  .stage-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .stage-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+  .stage-pips { display: flex; gap: 5px; }
+  .stage-pip {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    transition: all 0.3s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+  }
+  .stage-pip.done { background: var(--gold); border-color: var(--gold-light); }
+  .stage-pip.current { border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+  /* ===== ENEMY ZONE ===== */
+  .enemy-zone {
+    background: linear-gradient(135deg, #1a0a0a 0%, #0f0f1a 100%);
+    border: 1px solid #3a1515;
+    border-radius: 10px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .enemy-zone::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--red), transparent);
+  }
+  .enemy-info { display: flex; justify-content: space-between; align-items: flex-start; }
+  .enemy-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 13px;
+    color: #e08080;
+    text-shadow: 0 0 12px rgba(200,60,60,0.5);
+  }
+  .enemy-emoji { font-size: 36px; line-height: 1; }
+  .hp-row { margin-top: 10px; }
+  .hp-label { font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+  .hp-bar-wrap {
+    background: #1a0808;
+    border: 1px solid #3a1515;
+    border-radius: 4px;
+    height: 14px;
+    overflow: hidden;
+  }
+  .hp-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    position: relative;
+  }
+  .hp-bar-enemy { background: linear-gradient(90deg, #8b0000, #c0392b); }
+  .hp-bar-player { background: linear-gradient(90deg, #1a5a28, #27ae60); }
+  .hp-text { font-size: 11px; color: var(--text-dim); margin-top: 3px; text-align: right; }
+
+  /* enemy intent */
+  .enemy-intent {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #e08080;
+    font-style: italic;
+    min-height: 18px;
+  }
+
+  /* ===== PLAYER ZONE ===== */
+  .player-zone {
+    background: linear-gradient(135deg, #0a140a 0%, #0f0f1a 100%);
+    border: 1px solid #1a3a1a;
+    border-radius: 10px;
+    padding: 12px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .player-zone::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+  .player-info { display: flex; justify-content: space-between; align-items: center; }
+  .player-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 12px;
+    color: var(--gold);
+  }
+  .mana-row {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 8px;
+  }
+  .mana-label { font-size: 11px; color: var(--text-dim); }
+  .mana-pips { display: flex; gap: 4px; }
+  .mana-pip {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid #2a4070;
+    transition: all 0.2s;
+    font-size: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mana-pip.filled { background: var(--mana); border-color: #7ab8f5; box-shadow: 0 0 6px rgba(74,144,217,0.6); }
+
+  /* shield */
+  .shield-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(26,110,168,0.2);
+    border: 1px solid var(--blue);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: #7ab8f5;
+    transition: all 0.3s;
+  }
+  .shield-badge.hidden { opacity: 0; }
+
+  /* ===== STATUS EFFECTS ===== */
+  .status-row {
+    display: flex; gap: 5px; flex-wrap: wrap;
+    min-height: 24px;
+  }
+  .status-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    border: 1px solid;
+    animation: fadeIn 0.3s ease;
+  }
+  .status-burn { color: #ff8c42; border-color: #c05010; background: rgba(200,80,0,0.15); }
+  .status-poison { color: #8bc34a; border-color: #4a7a10; background: rgba(74,122,16,0.15); }
+  .status-strength { color: #f0d080; border-color: #a08020; background: rgba(160,128,32,0.15); }
+  .status-weak { color: #b0b0d0; border-color: #606090; background: rgba(96,96,144,0.15); }
+  .status-thorns { color: #c084fc; border-color: #7c3aed; background: rgba(124,58,237,0.15); }
+
+  /* ===== HAND ===== */
+  .hand-label {
+    font-size: 11px; color: var(--text-dim);
+    letter-spacing: 1px;
+    text-align: center;
+  }
+  .hand {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    min-height: 130px;
+    align-items: flex-end;
+    padding: 4px;
+  }
+
+  /* ===== CARD ===== */
+  .card {
+    width: 80px;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 6px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+    position: relative;
+    user-select: none;
+    text-align: center;
+    animation: cardIn 0.25s ease both;
+  }
+  .card.playable {
+    border-color: var(--gold);
+    box-shadow: 0 0 10px rgba(201,168,76,0.3), 0 0 2px var(--gold);
+    animation: cardIn 0.25s ease both, pulse 2s infinite;
+  }
+  .card.playable:hover {
+    transform: translateY(-12px) scale(1.05);
+    box-shadow: 0 8px 24px rgba(201,168,76,0.4), 0 0 4px var(--gold);
+    z-index: 10;
+  }
+  .card.unplayable { opacity: 0.45; cursor: not-allowed; }
+  .card.selected {
+    transform: translateY(-18px) scale(1.08);
+    border-color: var(--gold-light);
+    box-shadow: 0 12px 30px rgba(240,208,128,0.5);
+    z-index: 20;
+  }
+
+  .card-cost {
+    position: absolute; top: 4px; left: 5px;
+    font-size: 11px; font-weight: 700;
+    color: #7ab8f5;
+    background: rgba(10,20,40,0.8);
+    border-radius: 4px;
+    padding: 0 4px;
+    line-height: 16px;
+  }
+  .card-icon { font-size: 22px; line-height: 1.2; margin: 2px 0; }
+  .card-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 7.5px;
+    color: var(--gold);
+    margin: 3px 0 2px;
+    line-height: 1.2;
+    letter-spacing: 0.5px;
+  }
+  .card-desc {
+    font-size: 9px;
+    color: var(--text-dim);
+    line-height: 1.3;
+    font-style: italic;
+  }
+  .card-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 2px 0;
+  }
+
+  /* card type colors */
+  .card[data-type="attack"] { border-top: 2px solid var(--red-light); }
+  .card[data-type="defense"] { border-top: 2px solid var(--blue-light); }
+  .card[data-type="skill"] { border-top: 2px solid var(--green-light); }
+  .card[data-type="curse"] { border-top: 2px solid #9b59b6; }
+  .card[data-type="attack"].playable { border-color: var(--red-light); box-shadow: 0 0 10px rgba(231,76,60,0.3); }
+  .card[data-type="defense"].playable { border-color: var(--blue-light); box-shadow: 0 0 10px rgba(52,152,219,0.3); }
+  .card[data-type="skill"].playable { border-color: var(--green-light); box-shadow: 0 0 10px rgba(46,204,113,0.3); }
+  .card[data-type="curse"].playable { border-color: #9b59b6; box-shadow: 0 0 10px rgba(155,89,182,0.3); }
+
+  /* ===== ACTIONS ===== */
+  .actions { display: flex; gap: 8px; justify-content: center; }
+  .btn {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 10px 20px;
+    border: none; border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(rgba(255,255,255,0.08), transparent);
+    pointer-events: none;
+  }
+  .btn-end {
+    background: linear-gradient(135deg, #3a2a08, #6b4c10);
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    box-shadow: 0 0 8px rgba(201,168,76,0.2);
+  }
+  .btn-end:hover { background: linear-gradient(135deg, #5a4010, #8b6218); box-shadow: 0 0 16px rgba(201,168,76,0.4); }
+  .btn-end:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-skip {
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-skip:hover { border-color: var(--text-dim); color: var(--text); }
+
+  /* ===== LOG ===== */
+  .log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+    min-height: 44px;
+    line-height: 1.6;
+    font-style: italic;
+  }
+  .log span.em { color: var(--text); font-style: normal; }
+  .log span.good { color: var(--green-light); }
+  .log span.bad { color: var(--red-light); }
+  .log span.gold { color: var(--gold); }
+
+  /* ===== OVERLAY SCREENS ===== */
+  .overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.3s ease;
+  }
+  .overlay-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 24px;
+    max-width: 380px;
+    width: 90%;
+    text-align: center;
+  }
+  .overlay-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 18px;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .overlay-sub { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; }
+
+  /* card reward */
+  .reward-cards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+  .reward-card {
+    width: 88px;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .reward-card:hover {
+    border-color: var(--gold);
+    transform: translateY(-6px);
+    box-shadow: 0 8px 20px rgba(201,168,76,0.3);
+  }
+  .reward-card[data-type="attack"] { border-top: 2px solid var(--red-light); }
+  .reward-card[data-type="defense"] { border-top: 2px solid var(--blue-light); }
+  .reward-card[data-type="skill"] { border-top: 2px solid var(--green-light); }
+  .reward-card[data-type="curse"] { border-top: 2px solid #9b59b6; }
+
+  .btn-full {
+    width: 100%;
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 12px;
+    border: none; border-radius: 8px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #3a2a08, #6b4c10);
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    margin-top: 6px;
+  }
+  .btn-full:hover { background: linear-gradient(135deg, #5a4010, #8b6218); }
+  .btn-full.danger {
+    background: linear-gradient(135deg, #3a0808, #6b1010);
+    color: #e08080;
+    border-color: var(--red);
+  }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(201,168,76,0.3); }
+    50% { box-shadow: 0 0 14px rgba(201,168,76,0.6), 0 0 4px var(--gold); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes flash {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  .shake { animation: shake 0.4s ease; }
+  .flash { animation: flash 0.3s ease; }
+
+  /* ===== DAMAGE FLOAT ===== */
+  .dmg-float {
+    position: absolute;
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 22px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 50;
+    animation: floatUp 1s ease forwards;
+  }
+  @keyframes floatUp {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-50px) scale(0.7); }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-layer"></div>
+<div class="bg-grid"></div>
+
+<div id="app">
+  <!-- Stage bar -->
+  <div class="stage-bar">
+    <span class="stage-title">DUNGEON</span>
+    <div class="stage-pips" id="stagePips"></div>
+  </div>
+
+  <!-- Enemy zone -->
+  <div class="enemy-zone" id="enemyZone">
+    <div class="enemy-info">
+      <div>
+        <div class="enemy-name" id="enemyName">???</div>
+        <div class="status-row" id="enemyStatus"></div>
+        <div class="enemy-intent" id="enemyIntent"></div>
+      </div>
+      <div class="enemy-emoji" id="enemyEmoji">👾</div>
+    </div>
+    <div class="hp-row">
+      <div class="hp-label">敵 HP</div>
+      <div class="hp-bar-wrap"><div class="hp-bar hp-bar-enemy" id="enemyHpBar" style="width:100%"></div></div>
+      <div class="hp-text" id="enemyHpText">-- / --</div>
+    </div>
+  </div>
+
+  <!-- Player zone -->
+  <div class="player-zone">
+    <div class="player-info">
+      <div>
+        <div class="player-name">⚔️ HERO</div>
+        <div class="status-row" id="playerStatus"></div>
+      </div>
+      <div class="shield-badge hidden" id="shieldBadge">🛡️ <span id="shieldVal">0</span></div>
+    </div>
+    <div class="mana-row">
+      <span class="mana-label">💎 マナ</span>
+      <div class="mana-pips" id="manaPips"></div>
+      <span style="font-size:11px;color:var(--text-dim)" id="manaText">3/3</span>
+    </div>
+    <div class="hp-row" style="margin-top:8px">
+      <div class="hp-label">自分 HP</div>
+      <div class="hp-bar-wrap"><div class="hp-bar hp-bar-player" id="playerHpBar" style="width:100%"></div></div>
+      <div class="hp-text" id="playerHpText">30 / 30</div>
+    </div>
+  </div>
+
+  <!-- Hand -->
+  <div class="hand-label">— 手 札 —</div>
+  <div class="hand" id="hand"></div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-skip" id="btnSkip" onclick="discardHand()">捨てる</button>
+    <button class="btn btn-end" id="btnEnd" onclick="endPlayerTurn()">ターン終了 →</button>
+  </div>
+
+  <!-- Log -->
+  <div class="log" id="log">ゲーム開始！カードをタップして使おう。</div>
+</div>
+
+<!-- Overlay (reward / game over / victory) -->
+<div class="overlay" id="overlay" style="display:none">
+  <div class="overlay-box" id="overlayBox"></div>
+</div>
+
+<script>
+// ============================================================
+// CARD DEFINITIONS
+// ============================================================
+const CARD_POOL = [
+  // ATTACK
+  { id:'strike',    name:'STRIKE',    type:'attack',   cost:1, icon:'⚔️',  desc:'敵に6ダメージ',               effect:(g)=>dealDamage(g,6) },
+  { id:'slash',     name:'SLASH',     type:'attack',   cost:2, icon:'🗡️',  desc:'敵に10ダメージ',              effect:(g)=>dealDamage(g,10) },
+  { id:'cleave',    name:'CLEAVE',    type:'attack',   cost:2, icon:'🪓',  desc:'敵に8ダメ+弱体',             effect:(g)=>{dealDamage(g,8);addStatus(g.enemy,'weak',2);} },
+  { id:'execute',   name:'EXECUTE',   type:'attack',   cost:3, icon:'💀',  desc:'敵HP30%以下で+15ダメ',       effect:(g)=>dealDamage(g,g.enemy.hp<g.enemy.maxHp*0.3?20:5) },
+  { id:'poison_bl', name:'VENOM',     type:'attack',   cost:1, icon:'🐍',  desc:'毒3スタック付与',             effect:(g)=>addStatus(g.enemy,'poison',3) },
+  { id:'burn_bl',   name:'INFERNO',   type:'attack',   cost:2, icon:'🔥',  desc:'火傷3スタック付与',           effect:(g)=>addStatus(g.enemy,'burn',3) },
+  { id:'heavy',     name:'HEAVY BLOW',type:'attack',   cost:3, icon:'🔨',  desc:'敵に18ダメージ',              effect:(g)=>dealDamage(g,18) },
+  // DEFENSE
+  { id:'guard',     name:'GUARD',     type:'defense',  cost:1, icon:'🛡️',  desc:'シールド5獲得',               effect:(g)=>addShield(g,5) },
+  { id:'fortress',  name:'FORTRESS',  type:'defense',  cost:2, icon:'🏰',  desc:'シールド12獲得',              effect:(g)=>addShield(g,12) },
+  { id:'parry',     name:'PARRY',     type:'defense',  cost:1, icon:'🤺',  desc:'シールド4+次攻撃+3',          effect:(g)=>{addShield(g,4);g.player.bonusDmg=(g.player.bonusDmg||0)+3;} },
+  { id:'iron_skin', name:'IRON SKIN', type:'defense',  cost:2, icon:'🦾',  desc:'シールド8+茨2',               effect:(g)=>{addShield(g,8);addStatus(g.player,'thorns',2);} },
+  // SKILL
+  { id:'draw2',     name:'INSIGHT',   type:'skill',    cost:0, icon:'📜',  desc:'カード2枚引く',               effect:(g)=>drawCards(g,2) },
+  { id:'energize',  name:'ENERGIZE',  type:'skill',    cost:0, icon:'⚡',  desc:'マナ+2',                      effect:(g)=>{g.mana=Math.min(g.maxMana,g.mana+2);} },
+  { id:'strength',  name:'EMPOWER',   type:'skill',    cost:1, icon:'💪',  desc:'筋力2獲得(攻撃+2)',           effect:(g)=>addStatus(g.player,'strength',2) },
+  { id:'miracle',   name:'MIRACLE',   type:'skill',    cost:0, icon:'✨',  desc:'HP7回復',                     effect:(g)=>healPlayer(g,7) },
+  { id:'combo',     name:'COMBO',     type:'skill',    cost:2, icon:'🔄',  desc:'手札を引き直す',              effect:(g)=>reshuffleHand(g) },
+  // CURSE
+];
+
+const STARTER_DECK = [
+  'strike','strike','strike','guard','guard','draw2','energize'
+];
+
+const ENEMIES = [
+  { name:'GOBLIN',      emoji:'👺', hp:20, atk:5,  intent:'咬みつく！',   reward:2 },
+  { name:'SKELETON',    emoji:'💀', hp:28, atk:7,  intent:'骨を投げる！', reward:2 },
+  { name:'ORC WARRIOR', emoji:'🐗', hp:36, atk:9,  intent:'ぶんなぐる！', reward:2 },
+  { name:'DARK MAGE',   emoji:'🧙', hp:30, atk:11, intent:'呪文を詠唱！', reward:3 },
+  { name:'DRAGON',      emoji:'🐉', hp:60, atk:14, intent:'炎を吐く！！', reward:3 },
+];
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let G = {};
+
+function initGame() {
+  G = {
+    stage: 0,
+    player: {
+      hp: 30, maxHp: 30,
+      status: {},
+      bonusDmg: 0,
+    },
+    enemy: null,
+    deck: [...STARTER_DECK],
+    drawPile: [],
+    discardPile: [],
+    hand: [],
+    mana: 3, maxMana: 3,
+    turn: 'player',
+    busy: false,
+  };
+  shuffle(G.deck);
+  startStage();
+}
+
+function startStage() {
+  const e = ENEMIES[G.stage];
+  G.enemy = {
+    name: e.name, emoji: e.emoji,
+    hp: e.hp, maxHp: e.hp,
+    atk: e.atk, intent: e.intent,
+    reward: e.reward,
+    status: {},
+  };
+  G.player.status = {};
+  G.player.bonusDmg = 0;
+  G.drawPile = [...G.deck];
+  shuffle(G.drawPile);
+  G.discardPile = [];
+  G.hand = [];
+  G.mana = G.maxMana;
+  drawCards(G, 4);
+  G.turn = 'player';
+  G.busy = false;
+  renderAll();
+  log(`<span class="gold">Stage ${G.stage+1}: <span class="em">${e.name}</span> が現れた！</span>`);
+}
+
+// ============================================================
+// CARD MECHANICS
+// ============================================================
+function dealDamage(g, amount) {
+  const str = g.player.status.strength || 0;
+  const bonus = g.player.bonusDmg || 0;
+  const weak = g.enemy.status.weak || 0;
+  let dmg = amount + str + bonus;
+  if (weak > 0) dmg = Math.floor(dmg * 0.75);
+  floatDmg(dmg, 'enemy');
+  g.enemy.hp = Math.max(0, g.enemy.hp - dmg);
+  shakeEl('enemyZone');
+  log(`<span class="bad">敵に ${dmg} ダメージ！</span>`);
+}
+
+function dealDamageToPlayer(g, amount) {
+  let shield = g.player.shield || 0;
+  let dmg = Math.max(0, amount - shield);
+  g.player.shield = Math.max(0, shield - amount);
+  floatDmg(dmg, 'player');
+  g.player.hp = Math.max(0, g.player.hp - dmg);
+  shakeEl('app');
+  log(`<span class="bad">自分に ${dmg} ダメージ！</span>`);
+}
+
+function addShield(g, amount) {
+  g.player.shield = (g.player.shield || 0) + amount;
+  log(`<span class="good">シールド ${amount} 獲得！</span>`);
+}
+
+function addStatus(target, key, stacks) {
+  target.status[key] = (target.status[key] || 0) + stacks;
+  log(`<span class="good">${statusLabel(key)} ${stacks}スタック付与！</span>`);
+}
+
+function drawCards(g, n) {
+  for (let i = 0; i < n; i++) {
+    if (g.drawPile.length === 0) {
+      g.drawPile = [...g.discardPile];
+      g.discardPile = [];
+      shuffle(g.drawPile);
+    }
+    if (g.drawPile.length === 0) break;
+    g.hand.push(g.drawPile.pop());
+  }
+}
+
+function healPlayer(g, amount) {
+  g.player.hp = Math.min(g.player.maxHp, g.player.hp + amount);
+  log(`<span class="good">HP ${amount} 回復！</span>`);
+}
+
+function reshuffleHand(g) {
+  g.discardPile.push(...g.hand);
+  g.hand = [];
+  drawCards(g, 4);
+  log(`手札を引き直した！`);
+}
+
+function statusLabel(key) {
+  const m = { burn:'🔥炎上', poison:'☠️毒', strength:'💪筋力', weak:'💫弱体', thorns:'🌵茨' };
+  return m[key] || key;
+}
+
+function statusIcon(key) {
+  const m = { burn:'🔥', poison:'☠️', strength:'💪', weak:'💫', thorns:'🌵' };
+  return m[key] || '?';
+}
+
+// ============================================================
+// PLAYER TURN ACTIONS
+// ============================================================
+function playCard(idx) {
+  if (G.busy || G.turn !== 'player') return;
+  const cardId = G.hand[idx];
+  const card = CARD_POOL.find(c => c.id === cardId);
+  if (!card || G.mana < card.cost) return;
+
+  G.mana -= card.cost;
+  G.hand.splice(idx, 1);
+  G.discardPile.push(cardId);
+
+  card.effect(G);
+  renderAll();
+
+  if (G.enemy.hp <= 0) { enemyDefeated(); return; }
+  if (G.player.hp <= 0) { gameOver(); return; }
+}
+
+function discardHand() {
+  if (G.busy || G.turn !== 'player') return;
+  G.discardPile.push(...G.hand);
+  G.hand = [];
+  log('手札を全て捨てた。');
+  renderAll();
+}
+
+function endPlayerTurn() {
+  if (G.busy || G.turn !== 'player') return;
+  G.busy = true;
+  document.getElementById('btnEnd').disabled = true;
+
+  // discard hand
+  G.discardPile.push(...G.hand);
+  G.hand = [];
+
+  // apply player status ticks (end of turn)
+  // thorns shows on enemy attack
+  log(`— 敵のターン —`);
+
+  setTimeout(() => {
+    enemyTurn();
+  }, 600);
+}
+
+// ============================================================
+// ENEMY TURN
+// ============================================================
+function enemyTurn() {
+  const e = G.enemy;
+
+  // status ticks on enemy
+  let dmgFromStatus = 0;
+  if (e.status.burn > 0) {
+    dmgFromStatus += e.status.burn;
+    e.status.burn = Math.max(0, e.status.burn - 1);
+    log(`<span class="bad">🔥 炎上で敵に ${e.status.burn+1} ダメ！</span>`);
+  }
+  if (e.status.poison > 0) {
+    dmgFromStatus += e.status.poison;
+    e.status.poison = Math.max(0, e.status.poison - 1);
+    log(`<span class="bad">☠️ 毒で敵に ${e.status.poison+1} ダメ！</span>`);
+  }
+  e.hp = Math.max(0, e.hp - dmgFromStatus);
+  if (dmgFromStatus > 0) shakeEl('enemyZone');
+
+  renderAll();
+  if (e.hp <= 0) { enemyDefeated(); return; }
+
+  setTimeout(() => {
+    // enemy attacks
+    let atk = e.atk;
+    let shield = G.player.shield || 0;
+    let thorns = G.player.status.thorns || 0;
+
+    // thorns damage back to enemy
+    if (thorns > 0) {
+      e.hp = Math.max(0, e.hp - thorns);
+      log(`<span class="bad">🌵 茨で敵に ${thorns} ダメ！</span>`);
+      renderAll();
+      if (e.hp <= 0) { enemyDefeated(); return; }
+    }
+
+    let dmg = Math.max(0, atk - shield);
+    G.player.shield = Math.max(0, shield - atk);
+    G.player.hp = Math.max(0, G.player.hp - dmg);
+    floatDmg(dmg, 'player');
+    shakeEl('app');
+
+    // player status ticks
+    if (G.player.status.burn > 0) {
+      G.player.hp = Math.max(0, G.player.hp - G.player.status.burn);
+      G.player.status.burn = Math.max(0, G.player.status.burn - 1);
+    }
+
+    log(`<span class="bad">敵の攻撃！ ${atk} ダメージ ${dmg > 0 ? `(<span class='bad'>${dmg}</span>通過)` : '(シールドでブロック)'}</span>`);
+
+    // expire statuses
+    if (e.status.weak > 0) e.status.weak--;
+
+    // start next player turn
+    G.mana = G.maxMana;
+    G.player.shield = 0; // shield expires each turn
+    G.player.bonusDmg = 0;
+    drawCards(G, 4);
+    G.turn = 'player';
+    G.busy = false;
+    document.getElementById('btnEnd').disabled = false;
+
+    renderAll();
+
+    if (G.player.hp <= 0) { gameOver(); }
+  }, 800);
+}
+
+// ============================================================
+// STAGE TRANSITIONS
+// ============================================================
+function enemyDefeated() {
+  G.busy = true;
+  log(`<span class="gold">✨ ${G.enemy.name} を倒した！</span>`);
+
+  setTimeout(() => {
+    showRewardScreen();
+  }, 700);
+}
+
+function showRewardScreen() {
+  // pick random reward cards
+  const pool = [...CARD_POOL];
+
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const choices = shuffled.slice(0, G.enemy.reward);
+
+  let html = `<div class="overlay-title">⚔️ 報酬</div>
+  <div class="overlay-sub">1枚デッキに加えよう</div>
+  <div class="reward-cards">`;
+
+  choices.forEach((card, i) => {
+    html += `<div class="reward-card" data-type="${card.type}" onclick="pickReward('${card.id}')">
+      <div style="font-size:26px;line-height:1.2">${card.icon}</div>
+      <div class="card-name" style="font-size:9px;margin:4px 0">${card.name}</div>
+      <div class="card-desc">${card.desc}</div>
+      <div style="font-size:10px;color:var(--mana);margin-top:4px">💎${card.cost}</div>
+    </div>`;
+  });
+
+  html += `</div><button class="btn-full" onclick="skipReward()">スキップ →</button>`;
+
+  showOverlay(html);
+}
+
+function pickReward(cardId) {
+  G.deck.push(cardId);
+  const card = CARD_POOL.find(c => c.id === cardId);
+  log(`<span class="gold">${card.name} をデッキに追加！</span>`);
+  closeOverlay();
+  nextStage();
+}
+
+function skipReward() {
+  closeOverlay();
+  nextStage();
+}
+
+function nextStage() {
+  G.stage++;
+  if (G.stage >= ENEMIES.length) {
+    victoryScreen();
+  } else {
+    setTimeout(() => startStage(), 300);
+  }
+}
+
+function gameOver() {
+  G.busy = true;
+  showOverlay(`
+    <div class="overlay-title" style="color:#e08080">💀 GAME OVER</div>
+    <div class="overlay-sub">Stage ${G.stage+1}/${ENEMIES.length} で倒れた…</div>
+    <button class="btn-full danger" onclick="location.reload()">もう一度挑戦</button>
+  `);
+}
+
+function victoryScreen() {
+  showOverlay(`
+    <div class="overlay-title">🏆 VICTORY!</div>
+    <div class="overlay-sub" style="font-size:16px;color:var(--gold-light)">全5ステージ制覇！</div>
+    <div style="font-size:32px;margin:16px 0">🎉</div>
+    <button class="btn-full" onclick="location.reload()">もう一度プレイ</button>
+  `);
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderAll() {
+  renderStage();
+  renderEnemy();
+  renderPlayer();
+  renderHand();
+}
+
+function renderStage() {
+  const pips = document.getElementById('stagePips');
+  pips.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const pip = document.createElement('div');
+    pip.className = 'stage-pip' + (i < G.stage ? ' done' : '') + (i === G.stage ? ' current' : '');
+    pip.textContent = i < G.stage ? '✓' : (i + 1);
+    pips.appendChild(pip);
+  }
+}
+
+function renderEnemy() {
+  const e = G.enemy;
+  document.getElementById('enemyName').textContent = e.name;
+  document.getElementById('enemyEmoji').textContent = e.emoji;
+  document.getElementById('enemyIntent').textContent = `次の行動: ${e.intent}`;
+  const pct = Math.max(0, e.hp / e.maxHp * 100);
+  document.getElementById('enemyHpBar').style.width = pct + '%';
+  document.getElementById('enemyHpText').textContent = `${e.hp} / ${e.maxHp}`;
+  renderStatus('enemyStatus', e.status);
+}
+
+function renderPlayer() {
+  const p = G.player;
+  const pct = Math.max(0, p.hp / p.maxHp * 100);
+  document.getElementById('playerHpBar').style.width = pct + '%';
+  document.getElementById('playerHpText').textContent = `${p.hp} / ${p.maxHp}`;
+
+  // mana
+  const manaPips = document.getElementById('manaPips');
+  manaPips.innerHTML = '';
+  for (let i = 0; i < G.maxMana; i++) {
+    const pip = document.createElement('div');
+    pip.className = 'mana-pip' + (i < G.mana ? ' filled' : '');
+    pip.textContent = i < G.mana ? '💎' : '';
+    manaPips.appendChild(pip);
+  }
+  document.getElementById('manaText').textContent = `${G.mana}/${G.maxMana}`;
+
+  // shield
+  const sb = document.getElementById('shieldBadge');
+  const shield = p.shield || 0;
+  if (shield > 0) {
+    sb.classList.remove('hidden');
+    document.getElementById('shieldVal').textContent = shield;
+  } else {
+    sb.classList.add('hidden');
+  }
+
+  renderStatus('playerStatus', p.status);
+}
+
+function renderStatus(elId, status) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  Object.entries(status).forEach(([key, val]) => {
+    if (val <= 0) return;
+    const badge = document.createElement('span');
+    badge.className = `status-badge status-${key}`;
+    badge.textContent = `${statusIcon(key)} ${key} ${val}`;
+    el.appendChild(badge);
+  });
+}
+
+function renderHand() {
+  const hand = document.getElementById('hand');
+  hand.innerHTML = '';
+  G.hand.forEach((cardId, idx) => {
+    const card = CARD_POOL.find(c => c.id === cardId);
+    if (!card) return;
+    const playable = G.mana >= card.cost && G.turn === 'player' && !G.busy;
+    const el = document.createElement('div');
+    el.className = 'card ' + (playable ? 'playable' : 'unplayable');
+    el.setAttribute('data-type', card.type);
+    el.style.animationDelay = (idx * 0.05) + 's';
+    el.innerHTML = `
+      <div class="card-cost">${card.cost}</div>
+      <div class="card-icon">${card.icon}</div>
+      <div class="card-name">${card.name}</div>
+      <div class="card-desc">${card.desc}</div>
+    `;
+    if (playable) {
+      el.onclick = () => playCard(idx);
+    }
+    hand.appendChild(el);
+  });
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function log(msg) {
+  document.getElementById('log').innerHTML = msg;
+}
+
+function showOverlay(html) {
+  document.getElementById('overlayBox').innerHTML = html;
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function closeOverlay() {
+  document.getElementById('overlay').style.display = 'none';
+}
+
+function shakeEl(id) {
+  const el = document.getElementById(id);
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+  setTimeout(() => el.classList.remove('shake'), 500);
+}
+
+function floatDmg(amount, target) {
+  if (amount === 0) return;
+  const el = document.createElement('div');
+  el.className = 'dmg-float';
+  el.textContent = `-${amount}`;
+  el.style.color = target === 'enemy' ? '#e74c3c' : '#e74c3c';
+  const zone = document.getElementById(target === 'enemy' ? 'enemyZone' : 'app');
+  zone.style.position = 'relative';
+  el.style.top = '30px';
+  el.style.left = (Math.random() * 60 + 40) + 'px';
+  zone.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+// ============================================================
+// START
+// ============================================================
+initGame();
+</script>
+</body>
+</html>
